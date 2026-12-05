@@ -3,25 +3,19 @@ import * as esptoolBundle from "https://unpkg.com/esptool-js@0.5.6/bundle.js";
 window.ESPLoader = esptoolBundle.ESPLoader;
 window.ESPLoaderTransport = esptoolBundle.Transport;
 window.ESPHardReset = esptoolBundle.hardReset || null;
-const primaryLang =
-  (Array.isArray(navigator.languages) && navigator.languages.length
-    ? navigator.languages[0]
-    : (navigator.language || navigator.userLanguage || "")) ||
-  "";
-
-// English is the default. Only switch to German if the *primary* preferred language is German.
-const isGermanRegion = /^de(-|$)/i.test(String(primaryLang).toLowerCase());
+// Texts are translated with t() from i18n.js (loaded before this module).
+const { t } = window.i18n;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function withTimeout(promise, ms, timeoutError) {
-  let t;
+  let timer;
   const timeoutPromise = new Promise((_, reject) => {
-    t = setTimeout(() => reject(timeoutError), ms);
+    timer = setTimeout(() => reject(timeoutError), ms);
   });
-  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(t));
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
 }
 
 const KNOWN_ESP32_RELATED_USB_VIDS = new Set([
@@ -71,34 +65,24 @@ function isLikelyDriverOrPortIssueMessage(msg) {
 function buildDriverHelpData(options = {}) {
   const { fromStepLink = false } = options;
   const title = fromStepLink
-    ? (isGermanRegion ? "Verbindungshilfe" : "Connection Help")
-    : (isGermanRegion ? "Kein ESP32 Chip erkannt!" : "ESP32 not detected!");
+    ? t("Connection Help")
+    : t("ESP32 not detected!");
   const body = fromStepLink
-    ? (isGermanRegion
-      ? "Es ist möglich, dass der richtige Port wegen fehlender Treiber nicht angezeigt wird. Der korrekte Port würde ungefähr so heißen:"
-      : "It’s possible the correct port isn’t showing up because the required drivers are missing. The correct port would be named something like:")
-    : (isGermanRegion
-      ? "Am ausgewählten Port ist kein ESP32-basiertes Board angeschlossen. Es ist möglich, dass der richtige Port wegen fehlender Treiber nicht angezeigt wird. Der korrekte Port würde ungefähr so heißen:"
-      : "No ESP32-based board is connected to the selected port. It’s possible the correct port isn’t showing up because the required drivers are missing. The correct port would be named something like:");
+    ? t("It’s possible the correct port isn’t showing up because the required drivers are missing. The correct port would be named something like:")
+    : t("No ESP32-based board is connected to the selected port. It’s possible the correct port isn’t showing up because the required drivers are missing. The correct port would be named something like:");
   const portExamples = [
     "CP2102 USB to UART Bridge Controller",
     "USB-SERIAL CH340 (COM3)",
     "USB JTAG/serial debug unit",
   ];
-  const linksTitle = isGermanRegion ? "Treiber-Downloads:" : "Driver downloads:";
+  const linksTitle = t("Driver downloads:");
   const links = [
-    { label: isGermanRegion ?
-      "CP210x (häufig)" : "CP210x (common)", href: DRIVER_HELP_LINKS.cp210x },
-    { label: isGermanRegion ?
-      "CH340/CH341" : "CH340/CH341", href: DRIVER_HELP_LINKS.ch340 },
-    { label: isGermanRegion ?
-      "FTDI (selten)" : "FTDI (rare)", href: DRIVER_HELP_LINKS.ftdi },
+    { label: t("CP210x (common)"), href: DRIVER_HELP_LINKS.cp210x },
+    { label: "CH340/CH341", href: DRIVER_HELP_LINKS.ch340 },
+    { label: t("FTDI (rare)"), href: DRIVER_HELP_LINKS.ftdi },
   ];
   // UPDATED HINT: Added instructions for the BOOT button
-  const hint = isGermanRegion
-    ?
-    "Tipp: Nutze ein USB-Datenkabel. Falls es trotzdem nicht geht, halte den BOOT-Button auf dem Board gedrückt, während du 'Verbinden' klickst, und lasse ihn erst los, wenn das Board erkannt wurde."
-    : "Tip: Use a USB data cable. If it still fails, hold the BOOT button on the board while clicking 'Connect' and only release it once the board is detected.";
+  const hint = t("Tip: Use a USB data cable. If it still fails, hold the BOOT button on the board while clicking 'Connect' and only release it once the board is detected.");
   return {
     title,
     body,
@@ -269,30 +253,6 @@ async function hardResetSerial(port) {
   }
 }
 
-function applyGermanTexts() {
-  const titleEl = document.getElementById("pageTitle");
-  if (titleEl) titleEl.textContent = "Web Flasher";
-
-  const step1El = document.getElementById("step1");
-  const step2El = document.getElementById("step2");
-  const step3El = document.getElementById("step3");
-  const step4El = document.getElementById("step4");
-  if (step1El) step1El.textContent = "Schließe dein Board per USB an deinen Computer an.";
-  if (step2El) {
-    step2El.innerHTML = "Drücke den Button zum Verbinden und wähle den korrekten COM-Port aus. <a id=\"stepDriverHelpLink\" class=\"step-inline-help-link\" href=\"#\">Wird nicht <span class=\"step-inline-help-link-tail\">angezeigt<span class=\"step-inline-help-link-q\">?</span></span></a>";
-  }
-  if (step3El) step3El.textContent = "Wähle deine Respooler-Variante im Menü aus.";
-  if (step4El) step4El.textContent = "Installiere die Firmware über den Button.";
-  const fwLabelEl = document.getElementById("fwLabel");
-  if (fwLabelEl) fwLabelEl.textContent = "Aktuelle Firmware:";
-
-  const flashBtnEl = document.getElementById("flashBtn");
-  if (flashBtnEl) flashBtnEl.textContent = "Installieren";
-  const connectBtnEl = document.getElementById("connectBtn");
-  if (connectBtnEl) connectBtnEl.textContent = "Board verbinden";
-
-}
-
 function wireStepDriverHelpLink() {
   if (typeof document === "undefined") return;
   if (document.documentElement.dataset.stepDriverHelpWired === "1") return;
@@ -310,9 +270,6 @@ function wireStepDriverHelpLink() {
   });
 }
 
-if (isGermanRegion) {
-  applyGermanTexts();
-}
 wireStepDriverHelpLink();
 
 const supportsWebSerial =
@@ -325,12 +282,6 @@ const progressWrapper = document.getElementById("progressWrapper");
 const progressBar = document.getElementById("progressBar");
 const progressLabel = document.getElementById("progressLabel");
 const progressPercent = document.getElementById("progressPercent");
-if (progressLabel) {
-  progressLabel.textContent = !supportsWebSerial
-    ?
-    (isGermanRegion ? "Nicht unterstützt" : "Not supported")
-    : (isGermanRegion ? "Bereit für Verbindung" : "Ready for connection");
-}
 if (progressPercent) {
   progressPercent.textContent = "0 %";
 }
@@ -347,10 +298,7 @@ if (flashBtn) {
 }
 if (unsupportedEl) unsupportedEl.classList.add("hidden");
 if (progressLabel) {
-  progressLabel.textContent = !supportsWebSerial
-    ?
-    (isGermanRegion ? "Nicht unterstützt" : "Not supported")
-    : (isGermanRegion ? "Bereit für Verbindung" : "Ready for connection");
+  progressLabel.textContent = !supportsWebSerial ? t("Not supported") : t("Ready for connection");
 }
 
 const BIN_URLS = {
@@ -557,13 +505,10 @@ async function ensureLoader() {
 
 async function handleConnectClick() {
   if (!supportsWebSerial || !navigator.serial || typeof navigator.serial.requestPort !== "function") {
-    const msg = isGermanRegion
-      ?
-      "WebSerial wird nicht unterstützt."
-      : "WebSerial is not supported.";
+    const msg = t("WebSerial is not supported.");
     try { alert(msg);
     } catch {}
-    setProgress(0, isGermanRegion ? "Nicht unterstützt" : "Not supported");
+    setProgress(0, t("Not supported"));
     return;
   }
 
@@ -577,7 +522,7 @@ async function handleConnectClick() {
   }
 
   try {
-    setProgress(0, isGermanRegion ? "Wähle einen seriellen Port" : "Please choose a serial port");
+    setProgress(0, t("Please choose a serial port"));
     const port = await navigator.serial.requestPort();
     serialPort = port;
 
@@ -590,7 +535,7 @@ async function handleConnectClick() {
 
     if (connectBtn) connectBtn.disabled = true;
     // Strict check: only succeed if we can sync and identify an ESP32-family chip.
-    setProgress(0, isGermanRegion ? "Ermittle Board…" : "Detecting board…");
+    setProgress(0, t("Detecting board…"));
     
     // UPDATED: Main timeout logic is now handled inside ensureLoader (15s)
     await ensureLoader();
@@ -599,11 +544,7 @@ async function handleConnectClick() {
     // causing the subsequent flash sync to fail (especially on ESP32-S3 / some host setups).
     if (flashBtn) flashBtn.disabled = false;
     const detectedBoardLabel = (selectedValue === "v4") ? "Control Board" : "ESP32 DevKit";
-    setProgress(0,
-      isGermanRegion
-        ? `Erfolgreich verbunden! (${detectedBoardLabel})`
-        : `Connected successfully! (${detectedBoardLabel})`
-    );
+    setProgress(0, t("Connected successfully! ({board})", { board: detectedBoardLabel }));
   } catch (err) {
     console.error(err);
 
@@ -622,7 +563,7 @@ async function handleConnectClick() {
     } catch {}
 
     const detailsText = err && err.message ? err.message : String(err);
-    const genericText = isGermanRegion ? "Verbindung fehlgeschlagen!" : "Connection failed!";
+    const genericText = t("Connection failed!");
     lastErrorMessage = detailsText;
 
     const isDriverHelpCase = isLikelyDriverOrPortIssueMessage(detailsText);
@@ -635,7 +576,7 @@ async function handleConnectClick() {
 
     setProgress(0, genericText);
     if (progressLabel) {
-      const linkLabel = isGermanRegion ? "Mehr" : "More";
+      const linkLabel = t("More");
       progressLabel.innerHTML = genericText + ' <a href="#" id="connectErrorMoreLink">' + linkLabel + '</a>';
 
       const moreLink = document.getElementById("connectErrorMoreLink");
@@ -662,25 +603,20 @@ async function handleConnectClick() {
 
 async function handleFlashClick() {
   if (!supportsWebSerial || !navigator.serial || typeof navigator.serial.requestPort !== "function") {
-    setProgress(0, isGermanRegion ? "Nicht unterstützt" : "Not supported");
+    setProgress(0, t("Not supported"));
     return;
   }
   if (!serialPort) {
     if (flashBtn) {
       flashBtn.disabled = true;
     }
-    setProgress(
-      0,
-      isGermanRegion
-        ? "Bitte zuerst das Board verbinden"
-        : "Please connect the board first"
-    );
+    setProgress(0, t("Please connect the board first"));
     return;
   }
   if (!flashBtn) return;
 
   flashBtn.disabled = true;
-  setProgress(0, isGermanRegion ? "Wird initialisiert, bitte warten..." : "Initializing, please wait...");
+  setProgress(0, t("Initializing, please wait..."));
   if (progressBar) {
     progressBar.style.background = "#0E7AFE";
   }
@@ -708,11 +644,7 @@ async function handleFlashClick() {
       compress: true,
       reportProgress(fileIndex, written, total) {
         const pct = total > 0 ? Math.round((written / total) * 100) : 0;
-        const msg = isGermanRegion
-          ? 
-          "Firmware wird installiert..."
-          : "Flashing firmware...";
-        setProgress(pct, msg);
+        setProgress(pct, t("Flashing firmware..."));
       }
     });
     try {
@@ -726,14 +658,14 @@ async function handleFlashClick() {
     loaderTransport = null;
 
     await sleep(500);
-    setProgress(100, isGermanRegion ? "Konfiguration wird übertragen…" : "Applying configuration…");
+    setProgress(100, t("Applying configuration…"));
 
     await hardResetSerial(serialPort);
     await sleep(500);
     await sendVariantOverSerial();
     await sleep(150);
     await hardResetSerial(serialPort);
-    setProgress(100, isGermanRegion ? "Erfolgreich installiert!" : "Flashed successfully!");
+    setProgress(100, t("Flashed successfully!"));
     if (progressBar) {
       progressBar.style.background = "rgb(52,199,89)";
     }
@@ -747,7 +679,7 @@ async function handleFlashClick() {
         progressPercent.textContent = "0 %";
       }
       if (progressLabel) {
-        progressLabel.textContent = (isGermanRegion ? "Bereit für Verbindung" : "Ready for connection");
+        progressLabel.textContent = t("Ready for connection");
       }
    
     }, 5000);
@@ -756,16 +688,10 @@ async function handleFlashClick() {
     const detailsText = err && err.message ?
     err.message : String(err);
 
-    let genericText;
-    if (detailsText.includes(isGermanRegion ? "Download fehlgeschlagen" : "Failed to download firmware")) {
-      genericText = isGermanRegion
-        ?
-        "Download fehlgeschlagen!"
-        : "Failed to download firmware!";
-    } else {
-      genericText = isGermanRegion ?
-      "Fehler beim Flashen!" : "Flash failed!";
-    }
+    // The thrown error message is always English (see the fetch above).
+    const genericText = detailsText.includes("Failed to download firmware")
+      ? t("Failed to download firmware!")
+      : t("Flash failed!");
 
     lastErrorMessage = detailsText;
 
@@ -779,7 +705,7 @@ async function handleFlashClick() {
 
     setProgress(0, genericText);
     if (progressLabel) {
-      const linkLabel = isGermanRegion ? "Mehr" : "More";
+      const linkLabel = t("More");
       progressLabel.innerHTML = genericText + ' <a href="#" id="flashErrorMoreLink">' + linkLabel + '</a>';
 
       const moreLink = document.getElementById("flashErrorMoreLink");
@@ -810,7 +736,7 @@ async function handleFlashClick() {
     espLoader = null;
     loaderTransport = null;
     if (connectBtn) {
-      connectBtn.textContent = isGermanRegion ? "Board verbinden" : "Connect Board";
+      connectBtn.textContent = t("Connect Board");
       connectBtn.disabled = false;
     }
     if (flashBtn) {
